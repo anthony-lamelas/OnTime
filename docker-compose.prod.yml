@@ -7,10 +7,8 @@ services:
       - ontime_postgres_prod_data:/var/lib/postgresql/data
     environment:
       - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
       - POSTGRES_DB=ontime
-    ports:
-      - "5432:5432" # Mapping natively against EC2's standard localhost parameters safely bypassing any generic test ports.
     restart: unless-stopped
 
   backend:
@@ -19,13 +17,14 @@ services:
       dockerfile: Dockerfile
     environment:
       # Inject postgres internal container port bypass map over DB cluster bridging via docker networks natively.
-      - DATABASE_URL=postgresql://postgres:postgres@db:5432/ontime
-      - SECRET_KEY=${SECRET_KEY:-generate_a_secure_random_string_here_like_openssl_rand_base64_32}
+      - DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@db:5432/ontime
+      - SECRET_KEY=${SECRET_KEY:?SECRET_KEY must be set}
       - ALGORITHM=${ALGORITHM:-HS256}
       - ACCESS_TOKEN_EXPIRE_MINUTES=${ACCESS_TOKEN_EXPIRE_MINUTES:-1440}
       - ML_API_URL=http://ml_service:8000
     ports:
-      - "8000:8000"
+      # Loopback only: public API traffic goes through nginx (frontend) over TLS.
+      - "127.0.0.1:8000:8000"
     depends_on:
       - db
     restart: unless-stopped
